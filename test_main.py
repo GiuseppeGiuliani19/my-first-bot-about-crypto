@@ -48,6 +48,21 @@ class BotTest(unittest.TestCase):
         with self.assertRaisesRegex(main.ApiError, 'not reachable'):
             main.CoinMarketCap('k', FakeSession(error=requests.ConnectionError())).quote('BTC', 'EUR')
 
+    def test_odd_answers_never_crash(self):
+        for body in ({}, [], None, 'x', {'data': None}, {'data': []}, {'data': {}}):
+            client = main.CoinMarketCap('k', FakeSession(body=body))
+            for action in (lambda: main.build_report(client, 5, 'EUR'), lambda: client.quote('BTC', 'EUR')):
+                with self.assertRaises(main.ApiError, msg=body):
+                    action()
+        with self.assertRaisesRegex(main.ApiError, 'does not know XYZ'):
+            main.CoinMarketCap('k', FakeSession(body={'data': {'BTC': {}}})).quote('XYZ', 'EUR')
+
+    def test_report_with_missing_numbers(self):
+        client = main.CoinMarketCap('k', FakeSession(body={'data': [coin('A', None, None, None)]}))
+        with mock.patch('builtins.print') as output:
+            main.print_report(main.build_report(client, 5, 'EUR'))
+        self.assertIn('-', ' '.join(str(call.args[0]) for call in output.call_args_list if call.args))
+
     def test_scheduled_time_already_passed_means_tomorrow(self):
         now = datetime.datetime(2024, 1, 1, 10, 0, 0)
         self.assertEqual(main.seconds_until(10, 0, 5, now), 5)

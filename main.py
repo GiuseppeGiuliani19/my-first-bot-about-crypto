@@ -40,9 +40,13 @@ class CoinMarketCap:
             raise ApiError(f'CoinMarketCap answered with an unreadable page (HTTP {response.status_code}).')
         except requests.exceptions.RequestException as error:
             raise ApiError(f'CoinMarketCap is not reachable: {error.__class__.__name__}.')
+        if not isinstance(body, dict):
+            raise ApiError(f'CoinMarketCap answered with unexpected data (HTTP {response.status_code}).')
         if response.status_code != 200:
             message = (body.get('status') or {}).get('error_message') or 'unknown error'
             raise ApiError(f'CoinMarketCap error {response.status_code}: {message}')
+        if not body.get('data'):
+            raise ApiError('CoinMarketCap returned no data for this request.')
         return body['data']
 
     def listings(self, limit, fiat, sort='market_cap', sort_dir='desc'):
@@ -51,7 +55,9 @@ class CoinMarketCap:
         return [{'name': coin['name'], **coin['quote'][fiat]} for coin in data]
 
     def quote(self, symbol, fiat):
-        coin = self._get('quotes/latest', {'symbol': symbol, 'convert': fiat})[symbol]
+        coin = self._get('quotes/latest', {'symbol': symbol, 'convert': fiat}).get(symbol)
+        if not coin:
+            raise ApiError(f'CoinMarketCap does not know {symbol}.')
         return {'name': coin['name'], **coin['quote'][fiat]}
 
 
@@ -98,18 +104,23 @@ def build_report(client, count, fiat):
     }
 
 
+def show(value, style):
+    """Un numero formattato, oppure un trattino se CoinMarketCap non lo fornisce."""
+    return '-' if value is None else format(value, style)
+
+
 def print_report(report):
     fiat = report['fiat']
     leader = report['greatest_volume_24h']
     print(f"\nReport of {report['date']} - crypto analyzed: {report['crypto_analyzed']}")
-    print(f"\nGreatest volume in 24h: {leader['name']} ({leader['volume_24h']:,.0f} {fiat})")
+    print(f"\nGreatest volume in 24h: {leader['name']} ({show(leader['volume_24h'], ',.0f')} {fiat})")
     for title, key in (('Best 24h', 'best_24h'), ('Worst 24h', 'worst_24h')):
         print(f'\n{title}')
         for coin in report[key]:
-            print(f"  {coin['name']:<25} {coin['percent_change_24h']:>10.2f} %")
+            print(f"  {coin['name']:<25} {show(coin['percent_change_24h'], '.2f'):>10} %")
     print('\nTop prices')
     for coin in report['top_prices']:
-        print(f"  {coin['name']:<25} {coin['price']:>18,.6f} {fiat}")
+        print(f"  {coin['name']:<25} {show(coin['price'], ',.6f'):>18} {fiat}")
     print(f"  One coin of each costs {report['cost_of_one_coin_each']:,.2f} {fiat}")
     print(f'\nVolume above {MIN_VOLUME:,} {fiat}')
     for coin in report['high_volume']:
