@@ -1,6 +1,12 @@
 import datetime
+import json
+import os
+import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 import requests
 
@@ -71,6 +77,87 @@ class BotTest(unittest.TestCase):
     def test_wrong_input_is_asked_again(self):
         with mock.patch('builtins.input', side_effect=['abc', '0', '7']):
             self.assertEqual(main.ask_int('?', 1, 10), 7)
+
+
+def gecko(n, symbol='x'):
+    """Una moneta come la descrive CoinGecko: n decide prezzo, volume e variazione."""
+    return {'name': f'Moneta {n}', 'symbol': symbol, 'current_price': 1000 - n, 'market_cap': 10**9 - n, 'total_volume': n * 10**6,
+            'price_change_percentage_1h_in_currency': 0.1, 'price_change_percentage_24h_in_currency': None if n == 7 else n - 150,
+            'price_change_percentage_7d_in_currency': 250, 'price_change_percentage_30d_in_currency': None}
+
+
+class FakeCoinGecko(BaseHTTPRequestHandler):
+    seen = []
+
+    def do_GET(self):
+        query = {key: value[0] for key, value in parse_qs(urlparse(self.path).query).items()}
+        self.seen.append(query)
+        if 'symbols' in query:
+            body = [gecko(1, 'btc'), {**gecko(2, 'btc'), 'market_cap': None}] if query['symbols'] == 'btc' else []
+        else:
+            page, size = int(query['page']), int(query['per_page'])
+            body = [gecko(n) for n in range(1, 301)][(page - 1) * size:page * size]
+        self.send_response(429 if query['vs_currency'] == 'zzz' else 200)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def log_message(self, *args):
+        pass
+
+
+class CoinGeckoTest(unittest.TestCase):
+    """Il programma intero, senza chiave, contro un server locale che risponde come CoinGecko."""
+
+    def setUp(self):
+        server = HTTPServer(('127.0.0.1', 0), FakeCoinGecko)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        FakeCoinGecko.seen.clear()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.report = os.path.join(folder.name, 'Project.json')
+        for patch in (mock.patch.object(main.CoinGecko, 'api', f'http://127.0.0.1:{server.server_port}'),
+                      mock.patch.object(main, 'REPORT_FILE', self.report),
+                      mock.patch.dict(os.environ, {'CMC_API_KEY': '', 'NO_PROXY': '127.0.0.1'})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_bot(self, *answers):
+        with mock.patch('builtins.input', side_effect=[*answers, 'exit']), mock.patch('builtins.print') as output:
+            main.main()
+        return '\n'.join(str(call.args[0]) for call in output.call_args_list if call.args)
+
+    def test_full_report(self):
+        text = self.run_bot('info', 'boh', 'start', '280', 'eur', 'yes')
+        self.assertIn('source: CoinGecko', text)
+        with open(self.report, encoding='utf-8') as file:
+            report = json.load(file)
+        self.assertEqual([query['page'] for query in FakeCoinGecko.seen], ['1', '2'])  # due richieste in tutto
+        self.assertEqual(report['greatest_volume_24h']['name'], 'Moneta 280')
+        self.assertEqual([coin['name'] for coin in report['best_24h'][:2]], ['Moneta 280', 'Moneta 279'])
+        self.assertEqual(report['worst_24h'][0]['name'], 'Moneta 1')
+        self.assertNotIn('Moneta 7', [coin['name'] for coin in report['worst_24h']])  # variazione mancante
+        self.assertEqual((len(report['top_prices']), len(report['high_volume'])), (20, 280 - 76))
+        self.assertEqual(report['cost_of_one_coin_each'], sum(1000 - n for n in range(1, 21)))
+
+    def test_one_crypto(self):
+        text = self.run_bot('crypto', 'btc', 'eur', 'crypto', 'nonesiste', 'eur')
+        self.assertIn('Name: Moneta 1', text)
+        self.assertIn('Change 30d: not available', text)
+        self.assertIn('very risky coin', text)
+        self.assertIn('CoinGecko does not know NONESISTE', text)
+
+    def test_too_many_requests(self):
+        self.assertIn('try again in a minute', self.run_bot('start', '5', 'zzz', 'yes'))
+        self.assertFalse(os.path.exists(self.report))
+
+    def test_odd_answers_never_crash(self):
+        for body in ({}, None, 'x', [1], [{}], [{'name': None}], []):
+            client = main.CoinGecko(FakeSession(body=body))
+            for action in (lambda: main.build_report(client, 5, 'EUR'), lambda: client.quote('BTC', 'EUR')):
+                with self.assertRaises(main.ApiError, msg=body):
+                    action()
 
 
 if __name__ == '__main__':
