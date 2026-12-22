@@ -1,252 +1,227 @@
-import requests
-from pprint import pprint
-import datetime, time
+"""Bot da terminale che riassume i dati di CoinMarketCap.
+
+La chiave API si legge dalla variabile d'ambiente CMC_API_KEY.
+"""
+import datetime
 import json
+import os
+import sys
+import time
 
-print("Welcome to my bot!\nTakes care of reporting data from coinmarketcap")
-print("-Write 'info' for info bot\n-Write 'start' to start the bot\n-Write 'exit' to access the next area")
-activated = True
-while activated:
-        answer = input('Write: ')
-        if answer == 'start':
+import requests
 
-                class Bot:
-                    def __init__(self):
-                        #NUMERO DI CRYPTO INTERESSATE
-                        self.crypto_analized = int(input('Write number of crypto to analize: '))
-                        #VALUTA FIAT CON IL QUALE EFFETTUARE LA CONVERSIONE
-                        self.moneta_fiat = input('Choose a fiat coin who you are interesting in '
-                                                 'converting: ')
-                        #URL_SITO
-                        self.url = 'https://pro-api.coinmarketcap.com/v1/cryptocurrency/listings/latest'
-                        #CRIPTO_CON_MAGGIOR_VOLUME_NELLE_ULTIME_24_ORE
-                        self.params_volume_24h = {'start': '1', 'limit': '1', 'convert': self.moneta_fiat,
-                                                  'sort': 'volume_24h'}
-                        #MIGLIORI_10_CRIPTOVALUTE_PER_INCREMENTO_IN_PERCENTUALE
-                        if self.crypto_analized < 10:
-                            self.params_best_currencies = {'start': '1', 'limit': self.crypto_analized,
-                                                           'convert': self.moneta_fiat,
-                                                           'sort': 'percent_change_24h'}
-                        else:
-                           self.params_best_currencies = {'start': '1', 'limit': '10', 'convert': self.moneta_fiat,
-                                                          'sort': 'percent_change_24h'}
-                        #PEGGIORI_10_CRIPTOVALUTE_PER_DECREMENTO_IN_PERCENTUALE
-                        if self.crypto_analized < 10:
-                            self.params_wrost_currencies = {'start': '1', 'limit': self.crypto_analized,
-                                                            'convert': self.moneta_fiat,
-                                                            'sort': 'percent_change_24h',
-                                                            'sort_dir': 'asc'}
-                        else:
-                           self.params_wrost_currencies = {'start': '1', 'limit': '10',
-                                                           'convert': self.moneta_fiat,
-                                                           'sort': 'percent_change_24h', 'sort_dir': 'asc'}
-                        #PRIME_20(O MENO)_CRIPTOVALUTE_PER_CMC,PARAMETRO_USATO_ANCHE_PER_DECRETARE_UN_GUADAGNO_O_UNA_PERDITA
-                        if self.crypto_analized < 20:
-                            self.params_top_20 = {'start': '1', 'limit': self.crypto_analized, 'convert': self.moneta_fiat}
-                        else:
-                            self.params_top_20 = {'start': '1', 'limit': '20', 'convert': self.moneta_fiat}
-                        #CRIPTO_IN_GENERALE
-                        self.all_crypto = {'start': '1', 'limit': self.crypto_analized, 'convert': self.moneta_fiat}
-                        #DATI_CHE_MI_SERVONO_PER_API
-                        self.headers = {
-                                    'Accepts': 'application/json',
-                                    'X-CMC_PRO_API_KEY': 'afbeab28-c95d-4df6-85c6-3c5e32fe6500'
-                        }
-                        #QUESTA DOMANDA SERVE PER INDICARE SE TI INTERESSA ATTIVARE ORA O DOPO IL BOT
-                        domanda_tempo = input('You want me to active now? Say me yes or no: ')
-                        #IN QUESTO CASO SI ATTIVA SUBITO
-                        if domanda_tempo == 'yes':
-                            print('active now')
-                        #SCRIVI TU UN ORARIO PRECISO,IL BOT SI ATTIVERA' A QUELL'ORA
-                        elif domanda_tempo == 'no':
-                            ora = input('Write hour: ')
-                            minuti = input('Write minutes: ')
-                            secondi = input('Write seconds: ')
-                            print(f"I activate at the hours: {ora}:{minuti}:{secondi}")
-                            while f"{ora}:{minuti}:{secondi}" != time.strftime('%X'):
-                                                    time.sleep(1)
-                    #NUMERO CRYPTO ANALIZZATE
-                    def n_crypto(self):
-                        limite_crypto = self.crypto_analized
-                        return f"crypto analized: {limite_crypto}"
-                        #METODO_DELLA_CLASSE_INERENTE_ALLA_CRYPTO_CON_MAGGIOR_VOLUME
-                    def volume_24_order(self):
-                        first_crypto_volume_24h = requests.get(url=self.url, headers=self.headers,
-                                                               params=self.params_volume_24h).json()
-                        first_crypto_volume_24h_value = \
-                            first_crypto_volume_24h['data'][0]['quote'][self.moneta_fiat]['volume_24h']
-                        volume_24h_name = first_crypto_volume_24h['data'][0]['name']
-                        return f"Cryptocurrency with greater volume in the last 24 hours: {volume_24h_name} " \
-                               f"with {first_crypto_volume_24h_value} {self.moneta_fiat}"
-                    #METODO_INERENTE_ALLA_TOP_10_ED_ALLA_FLOP_10
-                    def top_10_flop_10(self):
-                        top_10 = requests.get(url=self.url, headers=self.headers,
-                                              params=self.params_best_currencies).json()
-                        flop_10 = requests.get(url=self.url, headers=self.headers,
-                                               params=self.params_wrost_currencies).json()
-                        best_currencies = []
-                        flop_currencies = []
-                        for i in top_10['data']:
-                            best_currencies.append(i['name'])
-                            best_currencies.append(i['quote'][self.moneta_fiat]['percent_change_24h'])
-                        for x in flop_10['data']:
-                            flop_currencies.append(x['name'])
-                            flop_currencies.append(x['quote'][self.moneta_fiat]['percent_change_24h'])
-                        return f"Best cryptocurrencies,with next to their %,for increment in the last 24 hours are:" \
-                               f" {best_currencies}, while worst are: {flop_currencies}"
-                    #METODO_TOP_PREZZO_CRIPTOVALUTE
-                    def top_20_price(self):
-                        top_price = requests.get(url=self.url, headers=self.headers, params=self.params_top_20).json()
-                        top_price_20 = []
-                        prezzo_totale = 0
-                        for currency in top_price['data']:
-                            top_price_20.append(currency['name'])
-                            top_price_20.append(currency['quote'][self.moneta_fiat]['price'])
-                            prezzo_totale += currency['quote'][self.moneta_fiat]['price']
-                        return f"Price top 20 (or less) crypto in CMC in {self.moneta_fiat}: {top_price_20} , " \
-                               f"total cost to buy one coin of each crypto within the list: {prezzo_totale} " \
-                               f"{self.moneta_fiat}"
-                    #METODO_INERENTE_ALLE_CRIPTOVALUTE_CHE_HANNO_UN_VOLUME_MAGGIORE_DI_76000000
-                    def crypto_volume_76000000(self):
-                        volume_76000000 = requests.get(url=self.url, headers=self.headers,
-                                                       params=self.all_crypto).json()
-                        crypto = []
-                        prezzo_totale = 0
-                        for currency in volume_76000000['data']:
-                            if currency['quote'][self.moneta_fiat]['volume_24h'] > 76000000:
-                                crypto.append(currency['name'])
-                                crypto.append(currency['quote'][self.moneta_fiat]['volume_24h'])
-                                prezzo_totale += currency['quote'][self.moneta_fiat]['volume_24h']
-                        return f"Crypto with higher volume than 76000000 {self.moneta_fiat}, in {self.moneta_fiat}: {crypto}, " \
-                               f"total cost to buy one coin of each crypto within the list: {prezzo_totale}"
-                    #METODO_CHE_INDICA_UN_GUADAGNO_O_UNA_PERDITA_SE_AVESSIMO_INVESTITO_24_ORE_PRIMA_NELLA_TOP_20_DI_CRYPTO
-                    def profit_loss(self):
-                        profit_or_loss = requests.get(url=self.url, headers=self.headers,
-                                                      params=self.params_top_20).json()
-                        profit__loss_price = []
-                        percentage_change_crypto = []
-                        percentage = []
-                        for currency in profit_or_loss['data']:
-                            profit__loss_price.append(currency['quote'][self.moneta_fiat]['price'])
-                            percentage_change_crypto.append(currency['quote'][self.moneta_fiat]['percent_change_24h'])
-                        for i, x in zip(profit__loss_price, percentage_change_crypto):
-                                percentage.append((i*x)/100)
-                        sum_price_top_20_crypto = sum(profit__loss_price)
-                        return_investiment = sum(percentage)
-                        price_yesterday = sum_price_top_20_crypto-return_investiment
-                        percentage_change_asset = (return_investiment*100)/price_yesterday
-                        if percentage_change_asset > 0:
-                            Final_comment = f"Price with which you bought yesterday the top 20 crypto in CMC is:" \
-                                            f" {price_yesterday} {self.moneta_fiat}, " \
-                                            f"today is {sum_price_top_20_crypto} {self.moneta_fiat}." \
-                                            f"Your assets have varied of {percentage_change_asset}%.Great!" \
-                                            f" Your asset are increasing."
-                        elif percentage_change_asset == 0:
-                            Final_comment = f"Price with which you bought yesterday the top 20 crypto in CMC is: " \
-                                            f"{price_yesterday} {self.moneta_fiat}, " \
-                                            f"today is {sum_price_top_20_crypto} {self.moneta_fiat}." \
-                                            f"Your assets have varied of {percentage_change_asset}%." \
-                                            f"Your asset has not changed."
-                        else:
-                            Final_comment = f"Price with which you bought yesterday the top 20 crypto in CMC is:" \
-                                            f" {price_yesterday} {self.moneta_fiat},today is {sum_price_top_20_crypto} {self.moneta_fiat}." \
-                                            f"Your assets have varied of {percentage_change_asset}%.Be quiet."
-                        return Final_comment
-                   # METODO_PER_INSERIRE_LA_DATA_ALL'INTERNO_DEL_FILE_JSON
-                    def default(self, obj):
-                        if isinstance(obj, (datetime.datetime, datetime.datetime)):
-                            return obj.isoformat()
-                #SISTEMAZIONE DELLO SCRIPT
-                impact_Bot = Bot()
-                File_json = {}
-                File_json['date'] = []
-                File_json['Request'] = []
-                File_json['date'].append({'date': impact_Bot.default(datetime.datetime.now())})
-                File_json['Request'].append({
-                    'Request0': impact_Bot.n_crypto(),
-                    'Request1': impact_Bot.volume_24_order(),
-                    'Request2': impact_Bot.top_10_flop_10(),
-                    'Request3': impact_Bot.top_20_price(),
-                    'Request4': impact_Bot.crypto_volume_76000000(),
-                    'Request5': impact_Bot.profit_loss()
-                })
-                file = open('Project.json', 'w')
-                json.dump(File_json, file, indent=6)
-                file.close()
-                pprint(File_json)
-        elif answer == 'info':
-            print("You choose the number of crypto to analize.\n"
-                  "I print this parameters:\n"
-                  "-Cryptocurrency with greater volume in the last 24 hours\n-Best cryptocurrencies,"
-                  "with next to their %,for increment in the last 24 hours\n"
-                  "-Worst cryptocurrencies,with next to their %,for increment in the last 24 hours \n"
-                  "-Price top 20 crypto in CMC in $,total cost to buy one coin of each crypto within the list\n"
-                  "-Crypto with higher volume than 76000000$ in $,total cost to buy one coin of each crypto within "
-                  "the list \n"
-                  "-Any gain or loss if i had invested 24 hours earlier in the top 20 (or less) coinmarketcap")
+API = 'https://pro-api.coinmarketcap.com/v1/cryptocurrency'
+MIN_VOLUME = 76_000_000
+REPORT_FILE = 'Project.json'
 
-        elif answer == 'exit':
-            break
+INFO = f"""You choose the number of crypto to analyze.
+I print these parameters:
+- Cryptocurrency with the greatest volume in the last 24 hours
+- Best and worst cryptocurrencies by % change in the last 24 hours (max 10)
+- Price of the top 20 (or fewer) crypto, and the cost of one coin of each
+- Crypto with a 24h volume higher than {MIN_VOLUME:,}, and their total volume
+- Gain or loss if you had bought one coin of each top 20 crypto 24 hours ago"""
+
+
+class ApiError(Exception):
+    """Errore da mostrare all'utente, senza traceback."""
+
+
+class CoinMarketCap:
+    def __init__(self, api_key, session=None):
+        self.session = session or requests.Session()
+        self.session.headers.update({'Accept': 'application/json', 'X-CMC_PRO_API_KEY': api_key})
+
+    def _get(self, path, params):
+        try:
+            response = self.session.get(f'{API}/{path}', params=params, timeout=15)
+            body = response.json()
+        except requests.exceptions.JSONDecodeError:
+            raise ApiError(f'CoinMarketCap answered with an unreadable page (HTTP {response.status_code}).')
+        except requests.exceptions.RequestException as error:
+            raise ApiError(f'CoinMarketCap is not reachable: {error.__class__.__name__}.')
+        if not isinstance(body, dict):
+            raise ApiError(f'CoinMarketCap answered with unexpected data (HTTP {response.status_code}).')
+        if response.status_code != 200:
+            message = (body.get('status') or {}).get('error_message') or 'unknown error'
+            raise ApiError(f'CoinMarketCap error {response.status_code}: {message}')
+        if not body.get('data'):
+            raise ApiError('CoinMarketCap returned no data for this request.')
+        return body['data']
+
+    def listings(self, limit, fiat, sort='market_cap', sort_dir='desc'):
+        data = self._get('listings/latest', {
+            'start': 1, 'limit': limit, 'convert': fiat, 'sort': sort, 'sort_dir': sort_dir})
+        return [{'name': coin['name'], **coin['quote'][fiat]} for coin in data]
+
+    def quote(self, symbol, fiat):
+        coin = self._get('quotes/latest', {'symbol': symbol, 'convert': fiat}).get(symbol)
+        if not coin:
+            raise ApiError(f'CoinMarketCap does not know {symbol}.')
+        return {'name': coin['name'], **coin['quote'][fiat]}
+
+
+def profit_loss(coins):
+    """Guadagno o perdita comprando ieri una moneta di ogni crypto.
+
+    La variazione è calcolata sul prezzo di ieri, quindi ieri = oggi / (1 + variazione).
+    """
+    today = yesterday = 0.0
+    for coin in coins:
+        price, change = coin['price'], coin['percent_change_24h']
+        if price is None or change is None or change <= -100:
+            continue  # dato mancante: la moneta non entra nel confronto
+        today += price
+        yesterday += price / (1 + change / 100)
+    percent = (today - yesterday) / yesterday * 100 if yesterday else 0.0
+    return {'yesterday': yesterday, 'today': today, 'percent': percent}
+
+
+def build_report(client, count, fiat):
+    top = client.listings(min(count, 20), fiat)
+    everything = client.listings(count, fiat)
+    ranking = min(count, 10)
+
+    def changes(sort_dir):
+        coins = client.listings(ranking, fiat, 'percent_change_24h', sort_dir)
+        return [{'name': c['name'], 'percent_change_24h': c['percent_change_24h']} for c in coins]
+
+    leader = client.listings(1, fiat, 'volume_24h')[0]
+    high_volume = [{'name': c['name'], 'volume_24h': c['volume_24h']}
+                   for c in everything if (c['volume_24h'] or 0) > MIN_VOLUME]
+    return {
+        'date': datetime.datetime.now().isoformat(timespec='seconds'),
+        'fiat': fiat,
+        'crypto_analyzed': count,
+        'greatest_volume_24h': {'name': leader['name'], 'volume_24h': leader['volume_24h']},
+        'best_24h': changes('desc'),
+        'worst_24h': changes('asc'),
+        'top_prices': [{'name': c['name'], 'price': c['price']} for c in top],
+        'cost_of_one_coin_each': sum(c['price'] or 0 for c in top),
+        'high_volume': high_volume,
+        'high_volume_total': sum(c['volume_24h'] for c in high_volume),
+        'profit_loss_24h': profit_loss(top),
+    }
+
+
+def show(value, style):
+    """Un numero formattato, oppure un trattino se CoinMarketCap non lo fornisce."""
+    return '-' if value is None else format(value, style)
+
+
+def print_report(report):
+    fiat = report['fiat']
+    leader = report['greatest_volume_24h']
+    print(f"\nReport of {report['date']} - crypto analyzed: {report['crypto_analyzed']}")
+    print(f"\nGreatest volume in 24h: {leader['name']} ({show(leader['volume_24h'], ',.0f')} {fiat})")
+    for title, key in (('Best 24h', 'best_24h'), ('Worst 24h', 'worst_24h')):
+        print(f'\n{title}')
+        for coin in report[key]:
+            print(f"  {coin['name']:<25} {show(coin['percent_change_24h'], '.2f'):>10} %")
+    print('\nTop prices')
+    for coin in report['top_prices']:
+        print(f"  {coin['name']:<25} {show(coin['price'], ',.6f'):>18} {fiat}")
+    print(f"  One coin of each costs {report['cost_of_one_coin_each']:,.2f} {fiat}")
+    print(f'\nVolume above {MIN_VOLUME:,} {fiat}')
+    for coin in report['high_volume']:
+        print(f"  {coin['name']:<25} {coin['volume_24h']:>22,.0f} {fiat}")
+    print(f"  Total volume: {report['high_volume_total']:,.0f} {fiat}")
+    result = report['profit_loss_24h']
+    print(f"\nTop crypto bought yesterday for {result['yesterday']:,.2f} {fiat} are worth "
+          f"{result['today']:,.2f} {fiat} today ({result['percent']:+.2f} %)")
+
+
+def ask_int(question, low, high):
+    while True:
+        answer = input(question).strip()
+        if answer.isdecimal() and low <= int(answer) <= high:
+            return int(answer)
+        print(f'Write a number between {low} and {high}')
+
+
+def ask_yes_no(question):
+    while True:
+        answer = input(question).strip().lower()
+        if answer in ('yes', 'no'):
+            return answer == 'yes'
+        print('Tell me yes or no')
+
+
+def ask_symbol(question):
+    while True:
+        answer = input(question).strip().upper()
+        if answer.isalnum():
+            return answer
+        print('Write a symbol such as BTC or EUR')
+
+
+def seconds_until(hour, minute, second, now):
+    target = now.replace(hour=hour, minute=minute, second=second, microsecond=0)
+    if target <= now:
+        target += datetime.timedelta(days=1)
+    return (target - now).total_seconds()
+
+
+def run_report(client):
+    count = ask_int('Write number of crypto to analyze (1-5000): ', 1, 5000)
+    fiat = ask_symbol('Choose a fiat currency for the conversion (USD, EUR...): ')
+    if not ask_yes_no('You want me to activate now? Say me yes or no: '):
+        hour = ask_int('Write hour: ', 0, 23)
+        minute = ask_int('Write minutes: ', 0, 59)
+        second = ask_int('Write seconds: ', 0, 59)
+        print(f'I activate at {hour:02}:{minute:02}:{second:02}')
+        time.sleep(seconds_until(hour, minute, second, datetime.datetime.now()))
+    report = build_report(client, count, fiat)
+    with open(REPORT_FILE, 'w', encoding='utf-8') as file:
+        json.dump(report, file, indent=4, ensure_ascii=False)
+    print_report(report)
+    print(f'\nReport saved in {REPORT_FILE}')
+
+
+def show_crypto(client):
+    symbol = ask_symbol('Write symbol of the crypto: ')
+    fiat = ask_symbol('Choose a fiat currency for the conversion: ')
+    coin = client.quote(symbol, fiat)
+    print(f"Name: {coin['name']}")
+    for label, key, unit in (
+            ('Price', 'price', fiat), ('Volume 24h', 'volume_24h', fiat),
+            ('Change 1h', 'percent_change_1h', '%'), ('Change 24h', 'percent_change_24h', '%'),
+            ('Change 7d', 'percent_change_7d', '%'), ('Change 30d', 'percent_change_30d', '%'),
+            ('Market cap', 'market_cap', fiat)):
+        value = coin.get(key)
+        print(f'{label}: ' + ('not available' if value is None else f'{value:,.6g} {unit}'
+                              if unit == '%' else f'{value:,.6f} {unit}'))
+    if (coin.get('percent_change_7d') or 0) > 200:
+        print("Up more than 200% in a week: it's probably a very risky coin")
+
+
+def main():
+    api_key = os.environ.get('CMC_API_KEY')
+    if not api_key:
+        sys.exit('Set the CMC_API_KEY environment variable with your CoinMarketCap key.')
+    client = CoinMarketCap(api_key)
+    print('Welcome to my bot!\nTakes care of reporting data from CoinMarketCap')
+    actions = {'start': run_report, 'crypto': show_crypto}
+    while True:
+        print("\n- 'info': what the bot does\n- 'start': full report\n"
+              "- 'crypto': data about one crypto\n- 'exit': close")
+        answer = input('Write: ').strip().lower()
+        if answer == 'exit':
+            print('Goodbye')
+            return
+        if answer == 'info':
+            print(INFO)
+        elif answer in actions:
+            try:
+                actions[answer](client)
+            except ApiError as error:
+                print(error)
         else:
             print('You misspelled')
 
 
-from requests import Request, Session
-from requests.exceptions import ConnectionError, Timeout, TooManyRedirects
-while activated:
-    '''CON QUESTA DOMANDA APRIAMO UN'ALTRA AREA DEL BOT,QUI IL BOT CHIEDE SE L'UTENTE E' INTERESSATO AD UN CRYPTO IN
-    PARTICOLARE'''
-    Answer_particular_crypto = input('Are you interesting in a particular crypto? : ')
-    #L'UTENTE DIGITA IL SIMBOLO DELLA CRYPTO,SE RISPONDE YES
-    if Answer_particular_crypto == 'yes':
-            name_crypto = input('Write symbol of crypto interesting: ')
-            moneta_fiat = input('Write a symbol of a fiat coin who you are interesting in '
-                                'converting: ')
-            url = 'https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest'
-            parameters = {
-              'symbol': name_crypto, 'convert': moneta_fiat
-            }
-            headers = {
-              'Accepts': 'application/json',
-              'X-CMC_PRO_API_KEY': 'afbeab28-c95d-4df6-85c6-3c5e32fe6500',
-            }
-
-            session = Session()
-            session.headers.update(headers)
-
-            try:
-              response = session.get(url, params=parameters)
-              data = json.loads(response.text)
-              parseData = json.dumps(response.json())
-              quote_obj = json.loads(parseData)
-              #NOME CRYPTO
-              print(f"Name of crypto interesting: {quote_obj['data'][name_crypto]['name']}")
-              #PREZZO
-              print(f"price: {quote_obj['data'][name_crypto]['quote'][moneta_fiat]['price']} {moneta_fiat}")
-              #VOLUME
-              print(f"volume 24h: {quote_obj['data'][name_crypto]['quote'][moneta_fiat]['volume_24h']} {moneta_fiat}")
-              #VARIAZIONI DI 1H, 24H, 7D, 30D
-              print(f"Percent change 1h: "
-                    f"{quote_obj['data'][name_crypto]['quote'][moneta_fiat]['percent_change_1h']} %")
-              print(f"Percent change 24h: "
-                    f"{quote_obj['data'][name_crypto]['quote'][moneta_fiat]['percent_change_24h']} %")
-              print(f"Percent change 7d: "
-                    f"{quote_obj['data'][name_crypto]['quote'][moneta_fiat]['percent_change_7d']} %")
-              if quote_obj['data'][name_crypto]['quote'][moneta_fiat]['percent_change_7d'] > 200:
-                  print("It's probably a shitcoin")
-              print(f"Percent change 30d: "
-                    f"{quote_obj['data'][name_crypto]['quote'][moneta_fiat]['percent_change_30d']} %")
-              #CAPITALIZZAZIONE DI MERCATO
-              print(f"market cap: "
-                    f"{quote_obj['data'][name_crypto]['quote'][moneta_fiat]['market_cap']} {moneta_fiat}")
-            except (ConnectionError, Timeout, TooManyRedirects) as e:
-              print(e)
-    #SE L'UTENTE SCRIVE NO,IL BOT SI SPEGNE
-    elif Answer_particular_crypto == 'no':
-        print('Goodbye')
-        break
-    else:
-        print('Tell me yes or no')
-
-
-
+if __name__ == '__main__':
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print('\nGoodbye')
